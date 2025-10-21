@@ -247,11 +247,11 @@ app.get('/api/reports', authenticateToken, (req, res) => {
 // Get Single Report
 app.get('/api/reports/:id', authenticateToken, (req, res) => {
     const reportId = req.params.id;
-    
+
     const query = `
-        SELECT r.*, u.username, u.role 
-        FROM reports r 
-        JOIN users u ON r.user_id = u.id 
+        SELECT r.*, u.username, u.role
+        FROM reports r
+        JOIN users u ON r.user_id = u.id
         WHERE r.id = ?
     `;
 
@@ -260,12 +260,127 @@ app.get('/api/reports/:id', authenticateToken, (req, res) => {
             console.error('Fetch report error:', err);
             return res.status(500).json({ error: 'Failed to fetch report' });
         }
-        
+
         if (results.length === 0) {
             return res.status(404).json({ error: 'Report not found' });
         }
 
         res.json(results[0]);
+    });
+});
+
+// Update Report
+app.put('/api/reports/:id', authenticateToken, (req, res) => {
+    const reportId = req.params.id;
+    const {
+        facultyName,
+        className,
+        weekOfReporting,
+        dateOfLecture,
+        courseName,
+        courseCode,
+        lecturerName,
+        actualStudentsPresent,
+        totalRegisteredStudents,
+        venue,
+        scheduledLectureTime,
+        topicTaught,
+        learningOutcomes,
+        lecturerRecommendations
+    } = req.body;
+
+    // Basic validation
+    if (!facultyName || !className || !weekOfReporting || !dateOfLecture || !courseName || !courseCode ||
+        !lecturerName || actualStudentsPresent == null || totalRegisteredStudents == null || !venue ||
+        !scheduledLectureTime || !topicTaught || !learningOutcomes) {
+        return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    if (actualStudentsPresent < 0 || totalRegisteredStudents < 0) {
+        return res.status(400).json({ error: 'Student counts cannot be negative' });
+    }
+
+    // Check ownership or admin permissions
+    const checkQuery = 'SELECT user_id FROM reports WHERE id = ?';
+    db.execute(checkQuery, [reportId], (err, results) => {
+        if (err) {
+            console.error('Check ownership error:', err);
+            return res.status(500).json({ error: 'Failed to check report ownership' });
+        }
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'Report not found' });
+        }
+
+        const reportUserId = results[0].user_id;
+        if (req.user.id !== reportUserId && req.user.role !== 'program_leader' && req.user.role !== 'principal_lecturer' && req.user.role !== 'student') {
+            return res.status(403).json({ error: 'Access denied' });
+        }
+
+        const updateQuery = `
+            UPDATE reports SET
+                faculty_name = ?, class_name = ?, week_of_reporting = ?, date_of_lecture = ?,
+                course_name = ?, course_code = ?, lecturer_name = ?, actual_students_present = ?,
+                total_registered_students = ?, venue = ?, scheduled_lecture_time = ?, topic_taught = ?,
+                learning_outcomes = ?, lecturer_recommendations = ?
+            WHERE id = ?
+        `;
+
+        const values = [
+            facultyName, className, weekOfReporting, dateOfLecture, courseName, courseCode,
+            lecturerName, actualStudentsPresent, totalRegisteredStudents, venue, scheduledLectureTime,
+            topicTaught, learningOutcomes, lecturerRecommendations, reportId
+        ];
+
+        db.execute(updateQuery, values, (err, result) => {
+            if (err) {
+                console.error('Update report error:', err);
+                return res.status(500).json({ error: 'Failed to update report' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'Report not found' });
+            }
+
+            res.json({ message: 'Report updated successfully' });
+        });
+    });
+});
+
+// Delete Report
+app.delete('/api/reports/:id', authenticateToken, (req, res) => {
+    const reportId = req.params.id;
+
+    // Check ownership or admin permissions
+    const checkQuery = 'SELECT user_id FROM reports WHERE id = ?';
+    db.execute(checkQuery, [reportId], (err, results) => {
+        if (err) {
+            console.error('Check ownership error:', err);
+            return res.status(500).json({ error: 'Failed to check report ownership' });
+        }
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'Report not found' });
+        }
+
+        const reportUserId = results[0].user_id;
+        if (req.user.id !== reportUserId && req.user.role !== 'program_leader' && req.user.role !== 'principal_lecturer' && req.user.role !== 'student') {
+            return res.status(403).json({ error: 'Access denied' });
+        }
+
+        const deleteQuery = 'DELETE FROM reports WHERE id = ?';
+        db.execute(deleteQuery, [reportId], (err, result) => {
+            if (err) {
+                console.error('Delete report error:', err);
+                return res.status(500).json({ error: 'Failed to delete report' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'Report not found' });
+            }
+
+            res.json({ message: 'Report deleted successfully' });
+        });
     });
 });
 
@@ -335,15 +450,15 @@ app.post('/api/reports/:id/feedback', authenticateToken, authorizeRoles('princip
 
 // ========== PROGRAM LEADER ROUTES ========== //
 
-// Get All Courses (Program Leader only)
-app.get('/api/courses', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+// Get All Courses (Program Leader and Principal Lecturer)
+app.get('/api/courses', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
     const query = `
-        SELECT c.*, u.username as lecturer_name 
-        FROM courses c 
-        LEFT JOIN users u ON c.lecturer_id = u.id 
+        SELECT c.*, u.username as lecturer_name
+        FROM courses c
+        LEFT JOIN users u ON c.lecturer_id = u.id
         WHERE c.faculty = ?
     `;
-    
+
     db.execute(query, [req.user.faculty], (err, results) => {
         if (err) {
             console.error('Fetch courses error:', err);
@@ -353,25 +468,284 @@ app.get('/api/courses', authenticateToken, authorizeRoles('program_leader'), (re
     });
 });
 
-// Add New Course (Program Leader only)
-app.post('/api/courses', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
-    const { courseName, courseCode, lecturerId } = req.body;
+// Get Assigned Lectures for Lecturer (modules assigned to them)
+app.get('/api/lecturer/assigned-lectures', authenticateToken, authorizeRoles('lecturer'), (req, res) => {
+    const query = `
+        SELECT m.*, c.course_name, c.course_code
+        FROM modules m
+        JOIN courses c ON m.course_id = c.id
+        WHERE m.lecturer_id = ?
+        ORDER BY m.created_at DESC
+    `;
 
-    const query = 'INSERT INTO courses (course_name, course_code, faculty, lecturer_id) VALUES (?, ?, ?, ?)';
-    db.execute(query, [courseName, courseCode, req.user.faculty, lecturerId], (err, result) => {
+    db.execute(query, [req.user.id], (err, results) => {
         if (err) {
-            console.error('Add course error:', err);
-            return res.status(500).json({ error: 'Failed to add course' });
+            console.error('Fetch assigned lectures error:', err);
+            return res.status(500).json({ error: 'Failed to fetch assigned lectures' });
         }
-        res.status(201).json({ 
-            message: 'Course added successfully',
-            courseId: result.insertId 
+        res.json(results);
+    });
+});
+
+// Get Lectures for Principal Lecturer (faculty-wide modules)
+app.get('/api/principal/lectures', authenticateToken, authorizeRoles('principal_lecturer'), (req, res) => {
+    const query = `
+        SELECT m.*, c.course_name, c.course_code, u.username as lecturer_name
+        FROM modules m
+        JOIN courses c ON m.course_id = c.id
+        LEFT JOIN users u ON m.lecturer_id = u.id
+        WHERE c.faculty = ?
+        ORDER BY m.created_at DESC
+    `;
+
+    db.execute(query, [req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Fetch faculty lectures error:', err);
+            return res.status(500).json({ error: 'Failed to fetch faculty lectures' });
+        }
+        res.json(results);
+    });
+});
+
+// Get Managed Courses for Program Leader (faculty courses with assigned lecturers)
+app.get('/api/program-leader/managed-courses', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const query = `
+        SELECT c.*, u.username as lecturer_name
+        FROM courses c
+        LEFT JOIN users u ON c.lecturer_id = u.id
+        WHERE c.faculty = ?
+        ORDER BY c.created_at DESC
+    `;
+
+    db.execute(query, [req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Fetch managed courses error:', err);
+            return res.status(500).json({ error: 'Failed to fetch managed courses' });
+        }
+        res.json(results);
+    });
+});
+
+// Get Modules for a Course (Program Leader and Principal Lecturer)
+app.get('/api/courses/:id/modules', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
+    const courseId = req.params.id;
+
+    const query = `
+        SELECT m.*, u.username as lecturer_name, c.course_name
+        FROM modules m
+        LEFT JOIN users u ON m.lecturer_id = u.id
+        JOIN courses c ON m.course_id = c.id
+        WHERE m.course_id = ? AND c.faculty = ?
+    `;
+
+    db.execute(query, [courseId, req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Fetch modules error:', err);
+            return res.status(500).json({ error: 'Failed to fetch modules' });
+        }
+        res.json(results);
+    });
+});
+
+// Add New Module (Program Leader only)
+app.post('/api/modules', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const { moduleName, moduleCode, content, courseId, lecturerId } = req.body;
+
+    const query = 'INSERT INTO modules (module_name, module_code, content, course_id, lecturer_id) VALUES (?, ?, ?, ?, ?)';
+    db.execute(query, [moduleName, moduleCode, content, courseId, lecturerId], (err, result) => {
+        if (err) {
+            console.error('Add module error:', err);
+            return res.status(500).json({ error: 'Failed to add module' });
+        }
+        res.status(201).json({
+            message: 'Module added successfully',
+            moduleId: result.insertId
         });
     });
 });
 
-// Assign Lecturer to Course (Program Leader only)
-app.put('/api/courses/:id/assign', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+// Assign Lecturer to Module (Program Leader and Principal Lecturer)
+app.put('/api/modules/:id/assign', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
+    const moduleId = req.params.id;
+    const { lecturerId } = req.body;
+
+    const query = `
+        UPDATE modules m
+        JOIN courses c ON m.course_id = c.id
+        SET m.lecturer_id = ?
+        WHERE m.id = ? AND c.faculty = ?
+    `;
+    db.execute(query, [lecturerId, moduleId, req.user.faculty], (err, result) => {
+        if (err) {
+            console.error('Assign lecturer to module error:', err);
+            return res.status(500).json({ error: 'Failed to assign lecturer to module' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Module not found' });
+        }
+
+        res.json({ message: 'Lecturer assigned to module successfully' });
+    });
+});
+
+// Update Module Content (Program Leader and Principal Lecturer)
+app.put('/api/modules/:id', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
+    const moduleId = req.params.id;
+    const { moduleName, moduleCode, content, lecturerId } = req.body;
+
+    // Build dynamic query based on provided fields
+    let setClause = [];
+    let values = [];
+
+    if (moduleName !== undefined) {
+        setClause.push('m.module_name = ?');
+        values.push(moduleName);
+    }
+    if (moduleCode !== undefined) {
+        setClause.push('m.module_code = ?');
+        values.push(moduleCode);
+    }
+    if (content !== undefined) {
+        setClause.push('m.content = ?');
+        values.push(content);
+    }
+    if (lecturerId !== undefined) {
+        setClause.push('m.lecturer_id = ?');
+        values.push(lecturerId);
+    }
+
+    if (setClause.length === 0) {
+        return res.status(400).json({ error: 'No fields to update' });
+    }
+
+    const query = `
+        UPDATE modules m
+        JOIN courses c ON m.course_id = c.id
+        SET ${setClause.join(', ')}
+        WHERE m.id = ? AND c.faculty = ?
+    `;
+
+    values.push(moduleId, req.user.faculty);
+
+    db.execute(query, values, (err, result) => {
+        if (err) {
+            console.error('Update module error:', err);
+            return res.status(500).json({ error: 'Failed to update module' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Module not found' });
+        }
+
+        res.json({ message: 'Module updated successfully' });
+    });
+});
+
+// Delete Module (Program Leader and Principal Lecturer)
+app.delete('/api/modules/:id', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
+    const moduleId = req.params.id;
+
+    const query = `
+        DELETE m FROM modules m
+        JOIN courses c ON m.course_id = c.id
+        WHERE m.id = ? AND c.faculty = ?
+    `;
+    db.execute(query, [moduleId, req.user.faculty], (err, result) => {
+        if (err) {
+            console.error('Delete module error:', err);
+            return res.status(500).json({ error: 'Failed to delete module' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Module not found' });
+        }
+
+        res.json({ message: 'Module deleted successfully' });
+    });
+});
+
+// Add New Course (Program Leader only)
+app.post('/api/courses', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const { courseName, courseCode, lecturerId } = req.body;
+
+    // Check if course_code already exists
+    const checkQuery = 'SELECT id FROM courses WHERE course_code = ?';
+    db.execute(checkQuery, [courseCode], (err, results) => {
+        if (err) {
+            console.error('Check course code error:', err);
+            return res.status(500).json({ error: 'Failed to check course code' });
+        }
+
+        if (results.length > 0) {
+            return res.status(400).json({ error: 'Course code already exists' });
+        }
+
+        const query = 'INSERT INTO courses (course_name, course_code, faculty, lecturer_id) VALUES (?, ?, ?, ?)';
+        db.execute(query, [courseName, courseCode, req.user.faculty, lecturerId], (err, result) => {
+            if (err) {
+                console.error('Add course error:', err);
+                return res.status(500).json({ error: 'Failed to add course' });
+            }
+            res.status(201).json({
+                message: 'Course added successfully',
+                courseId: result.insertId
+            });
+        });
+    });
+});
+
+// Update Course (Program Leader only)
+app.put('/api/courses/:id', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const courseId = req.params.id;
+    const { courseName, courseCode, lecturerId } = req.body;
+
+    const query = 'UPDATE courses SET course_name = ?, course_code = ?, lecturer_id = ? WHERE id = ? AND faculty = ?';
+    db.execute(query, [courseName, courseCode, lecturerId, courseId, req.user.faculty], (err, result) => {
+        if (err) {
+            console.error('Update course error:', err);
+            return res.status(500).json({ error: 'Failed to update course' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Course not found' });
+        }
+
+        res.json({ message: 'Course updated successfully' });
+    });
+});
+
+// Delete Course (Program Leader only)
+app.delete('/api/courses/:id', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const courseId = req.params.id;
+
+    // First delete associated modules
+    const deleteModulesQuery = 'DELETE FROM modules WHERE course_id = ?';
+    db.execute(deleteModulesQuery, [courseId], (err, result) => {
+        if (err) {
+            console.error('Delete modules error:', err);
+            return res.status(500).json({ error: 'Failed to delete associated modules' });
+        }
+
+        // Then delete the course
+        const deleteCourseQuery = 'DELETE FROM courses WHERE id = ? AND faculty = ?';
+        db.execute(deleteCourseQuery, [courseId, req.user.faculty], (err, result) => {
+            if (err) {
+                console.error('Delete course error:', err);
+                return res.status(500).json({ error: 'Failed to delete course' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'Course not found' });
+            }
+
+            res.json({ message: 'Course and associated modules deleted successfully' });
+        });
+    });
+});
+
+// Assign Lecturer to Course (Program Leader and Principal Lecturer)
+app.put('/api/courses/:id/assign', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
     const courseId = req.params.id;
     const { lecturerId } = req.body;
 
@@ -394,20 +768,42 @@ app.put('/api/courses/:id/assign', authenticateToken, authorizeRoles('program_le
 
 // Submit Rating
 app.post('/api/ratings', authenticateToken, (req, res) => {
-    const { reportId, rating, comment } = req.body;
+    const { report_id, rating, comment } = req.body;
 
-    const query = `
-        INSERT INTO ratings (report_id, user_id, rating, comment) 
-        VALUES (?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE rating = ?, comment = ?
-    `;
+    // Validation
+    if (!report_id || rating == null) {
+        return res.status(400).json({ error: 'Report ID and rating are required' });
+    }
 
-    db.execute(query, [reportId, req.user.id, rating, comment, rating, comment], (err, result) => {
+    if (rating < 1 || rating > 5) {
+        return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+    }
+
+    // Check if report exists
+    const checkReportQuery = 'SELECT id FROM reports WHERE id = ?';
+    db.execute(checkReportQuery, [report_id], (err, results) => {
         if (err) {
-            console.error('Rating error:', err);
-            return res.status(500).json({ error: 'Failed to submit rating' });
+            console.error('Check report error:', err);
+            return res.status(500).json({ error: 'Failed to check report' });
         }
-        res.json({ message: 'Rating submitted successfully' });
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'Report not found' });
+        }
+
+        const query = `
+            INSERT INTO ratings (report_id, user_id, rating, comment)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE rating = ?, comment = ?
+        `;
+
+        db.execute(query, [report_id, req.user.id, rating, comment, rating, comment], (err, result) => {
+            if (err) {
+                console.error('Rating error:', err);
+                return res.status(500).json({ error: 'Failed to submit rating' });
+            }
+            res.json({ message: 'Rating submitted successfully' });
+        });
     });
 });
 
@@ -416,9 +812,9 @@ app.get('/api/reports/:id/ratings', authenticateToken, (req, res) => {
     const reportId = req.params.id;
 
     const query = `
-        SELECT r.rating, r.comment, r.created_at, u.username 
-        FROM ratings r 
-        JOIN users u ON r.user_id = u.id 
+        SELECT r.id, r.rating, r.comment, r.created_at, u.username, r.user_id
+        FROM ratings r
+        JOIN users u ON r.user_id = u.id
         WHERE r.report_id = ?
     `;
 
@@ -426,6 +822,167 @@ app.get('/api/reports/:id/ratings', authenticateToken, (req, res) => {
         if (err) {
             console.error('Fetch ratings error:', err);
             return res.status(500).json({ error: 'Failed to fetch ratings' });
+        }
+        res.json(results);
+    });
+});
+
+// Update Rating
+app.put('/api/ratings/:id', authenticateToken, (req, res) => {
+    const ratingId = req.params.id;
+    const { rating, comment } = req.body;
+
+    // Check ownership
+    const checkQuery = 'SELECT user_id FROM ratings WHERE id = ?';
+    db.execute(checkQuery, [ratingId], (err, results) => {
+        if (err) {
+            console.error('Check rating ownership error:', err);
+            return res.status(500).json({ error: 'Failed to check rating ownership' });
+        }
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'Rating not found' });
+        }
+
+        if (req.user.id !== results[0].user_id) {
+            return res.status(403).json({ error: 'Access denied' });
+        }
+
+        const updateQuery = 'UPDATE ratings SET rating = ?, comment = ? WHERE id = ?';
+        db.execute(updateQuery, [rating, comment, ratingId], (err, result) => {
+            if (err) {
+                console.error('Update rating error:', err);
+                return res.status(500).json({ error: 'Failed to update rating' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'Rating not found' });
+            }
+
+            res.json({ message: 'Rating updated successfully' });
+        });
+    });
+});
+
+// Delete Rating
+app.delete('/api/ratings/:id', authenticateToken, (req, res) => {
+    const ratingId = req.params.id;
+
+    // Check ownership
+    const checkQuery = 'SELECT user_id FROM ratings WHERE id = ?';
+    db.execute(checkQuery, [ratingId], (err, results) => {
+        if (err) {
+            console.error('Check rating ownership error:', err);
+            return res.status(500).json({ error: 'Failed to check rating ownership' });
+        }
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'Rating not found' });
+        }
+
+        if (req.user.id !== results[0].user_id) {
+            return res.status(403).json({ error: 'Access denied' });
+        }
+
+        const deleteQuery = 'DELETE FROM ratings WHERE id = ?';
+        db.execute(deleteQuery, [ratingId], (err, result) => {
+            if (err) {
+                console.error('Delete rating error:', err);
+                return res.status(500).json({ error: 'Failed to delete rating' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'Rating not found' });
+            }
+
+            res.json({ message: 'Rating deleted successfully' });
+        });
+    });
+});
+
+// Get Ratings Given by User
+app.get('/api/ratings/user/:userId', authenticateToken, (req, res) => {
+    const userId = req.params.userId;
+
+    if (req.user.id != userId && req.user.role !== 'program_leader') {
+        return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const query = `
+        SELECT r.rating, r.comment, r.created_at, rep.course_name, rep.lecturer_name
+        FROM ratings r
+        JOIN reports rep ON r.report_id = rep.id
+        WHERE r.user_id = ?
+    `;
+
+    db.execute(query, [userId], (err, results) => {
+        if (err) {
+            console.error('Fetch user ratings error:', err);
+            return res.status(500).json({ error: 'Failed to fetch ratings' });
+        }
+        res.json(results);
+    });
+});
+
+// Submit Lecturer Rating (Program Leader only)
+app.post('/api/ratings/lecturer', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const { lecturerId, rating, comment } = req.body;
+
+    const query = `
+        INSERT INTO lecturer_ratings (lecturer_id, rater_id, rating, comment)
+        VALUES (?, ?, ?, ?)
+    `;
+
+    db.execute(query, [lecturerId, req.user.id, rating, comment], (err, result) => {
+        if (err) {
+            console.error('Lecturer rating error:', err);
+            return res.status(500).json({ error: 'Failed to submit lecturer rating' });
+        }
+        res.json({ message: 'Lecturer rating submitted successfully' });
+    });
+});
+
+// Get Ratings Received by Lecturer
+app.get('/api/ratings/lecturer/:lecturerId', authenticateToken, (req, res) => {
+    const lecturerId = req.params.lecturerId;
+
+    if (req.user.id != lecturerId && !['principal_lecturer', 'program_leader'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const query = `
+        SELECT r.rating, r.comment, r.created_at, rep.course_name, u.username as rater_name
+        FROM ratings r
+        JOIN reports rep ON r.report_id = rep.id
+        JOIN users u ON r.user_id = u.id
+        WHERE rep.user_id = ?
+    `;
+
+    db.execute(query, [lecturerId], (err, results) => {
+        if (err) {
+            console.error('Fetch lecturer ratings error:', err);
+            return res.status(500).json({ error: 'Failed to fetch ratings' });
+        }
+        res.json(results);
+    });
+});
+
+// Get Lecturer Ratings by Program Leader
+app.get('/api/ratings/lecturer-ratings/:lecturerId', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const lecturerId = req.params.lecturerId;
+
+    const query = `
+        SELECT lr.rating, lr.comment, lr.created_at, u.username as rater_name
+        FROM lecturer_ratings lr
+        JOIN users u ON lr.rater_id = u.id
+        WHERE lr.lecturer_id = ?
+        ORDER BY lr.created_at DESC
+    `;
+
+    db.execute(query, [lecturerId], (err, results) => {
+        if (err) {
+            console.error('Fetch lecturer ratings error:', err);
+            return res.status(500).json({ error: 'Failed to fetch lecturer ratings' });
         }
         res.json(results);
     });
@@ -498,8 +1055,8 @@ app.get('/api/reports/export/excel', authenticateToken, async (req, res) => {
 
 // ========== USER MANAGEMENT ========== //
 
-// Get Users by Role (for Program Leader)
-app.get('/api/users/:role', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+// Get Users by Role (for Program Leader and Principal Lecturer)
+app.get('/api/users/:role', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
     const role = req.params.role;
 
     const query = 'SELECT id, username, email, faculty FROM users WHERE role = ? AND faculty = ?';
@@ -512,12 +1069,104 @@ app.get('/api/users/:role', authenticateToken, authorizeRoles('program_leader'),
     });
 });
 
+// ========== PROGRAM LEADER USER FEEDBACK ========== //
+
+// Get All Users with Feedback (Program Leader only)
+app.get('/api/users/feedback', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const query = `
+        SELECT u.id, u.username, u.email, u.role, u.faculty, u.feedback, u.feedback_date,
+               fb.username as feedback_by_name
+        FROM users u
+        LEFT JOIN users fb ON u.feedback_by = fb.id
+        WHERE u.faculty = ? AND u.role IN ('student', 'lecturer', 'principal_lecturer')
+        ORDER BY u.role, u.username
+    `;
+
+    db.execute(query, [req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Fetch users with feedback error:', err);
+            return res.status(500).json({ error: 'Failed to fetch users with feedback' });
+        }
+        res.json(results);
+    });
+});
+
+// Add/Edit Feedback for a User (Program Leader only)
+app.post('/api/users/:id/feedback', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const userId = req.params.id;
+    const { feedback } = req.body;
+
+    if (!feedback || feedback.trim() === '') {
+        return res.status(400).json({ error: 'Feedback cannot be empty' });
+    }
+
+    // Check if user exists and is in the same faculty
+    const checkQuery = 'SELECT id FROM users WHERE id = ? AND faculty = ? AND role IN (\'student\', \'lecturer\', \'principal_lecturer\')';
+    db.execute(checkQuery, [userId, req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Check user error:', err);
+            return res.status(500).json({ error: 'Failed to check user' });
+        }
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'User not found or not authorized' });
+        }
+
+        const updateQuery = 'UPDATE users SET feedback = ?, feedback_date = NOW(), feedback_by = ? WHERE id = ?';
+        db.execute(updateQuery, [feedback.trim(), req.user.id, userId], (err, result) => {
+            if (err) {
+                console.error('Update feedback error:', err);
+                return res.status(500).json({ error: 'Failed to update feedback' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'User not found' });
+            }
+
+            res.json({ message: 'Feedback updated successfully' });
+        });
+    });
+});
+
+// Delete Feedback for a User (Program Leader only)
+app.delete('/api/users/:id/feedback', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const userId = req.params.id;
+
+    // Check if user exists and is in the same faculty
+    const checkQuery = 'SELECT id FROM users WHERE id = ? AND faculty = ? AND role IN (\'student\', \'lecturer\', \'principal_lecturer\')';
+    db.execute(checkQuery, [userId, req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Check user error:', err);
+            return res.status(500).json({ error: 'Failed to check user' });
+        }
+
+        if (results.length === 0) {
+            return res.status(404).json({ error: 'User not found or not authorized' });
+        }
+
+        const updateQuery = 'UPDATE users SET feedback = NULL, feedback_date = NULL, feedback_by = NULL WHERE id = ?';
+        db.execute(updateQuery, [userId], (err, result) => {
+            if (err) {
+                console.error('Delete feedback error:', err);
+                return res.status(500).json({ error: 'Failed to delete feedback' });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ error: 'User not found' });
+            }
+
+            res.json({ message: 'Feedback deleted successfully' });
+        });
+    });
+});
+
 // ========== DASHBOARD STATISTICS ========== //
 
 // Get Dashboard Stats
 app.get('/api/dashboard/stats', authenticateToken, (req, res) => {
     let reportQuery = 'SELECT COUNT(*) as totalReports FROM reports';
     let courseQuery = 'SELECT COUNT(*) as totalCourses FROM courses WHERE faculty = ?';
+    let classQuery = 'SELECT COUNT(*) as totalClasses FROM classes WHERE faculty = ?';
     const params = [req.user.faculty];
 
     if (req.user.role === 'lecturer') {
@@ -528,7 +1177,7 @@ app.get('/api/dashboard/stats', authenticateToken, (req, res) => {
         params.unshift(req.user.faculty);
     }
 
-    // Execute both queries
+    // Execute queries
     db.execute(reportQuery, req.user.role !== 'program_leader' ? [params[0]] : [], (err, reportResults) => {
         if (err) {
             console.error('Stats error:', err);
@@ -541,11 +1190,124 @@ app.get('/api/dashboard/stats', authenticateToken, (req, res) => {
                 return res.status(500).json({ error: 'Failed to fetch statistics' });
             }
 
-            res.json({
-                totalReports: reportResults[0].totalReports,
-                totalCourses: courseResults[0].totalCourses
+            db.execute(classQuery, [req.user.faculty], (err, classResults) => {
+                if (err) {
+                    console.error('Stats error:', err);
+                    return res.status(500).json({ error: 'Failed to fetch statistics' });
+                }
+
+                res.json({
+                    totalReports: reportResults[0].totalReports,
+                    totalCourses: courseResults[0].totalCourses,
+                    totalClasses: classResults[0].totalClasses
+                });
             });
         });
+    });
+});
+
+// ========== CLASSES MANAGEMENT ========== //
+
+// Get All Classes (Program Leader and Principal Lecturer)
+app.get('/api/classes', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
+    const query = `
+        SELECT c.*, u.username as lecturer_name
+        FROM classes c
+        LEFT JOIN users u ON c.lecturer_id = u.id
+        WHERE c.faculty = ?
+        ORDER BY c.created_at DESC
+    `;
+
+    db.execute(query, [req.user.faculty], (err, results) => {
+        if (err) {
+            console.error('Fetch classes error:', err);
+            return res.status(500).json({ error: 'Failed to fetch classes' });
+        }
+        res.json(results);
+    });
+});
+
+// Add New Class (Program Leader only)
+app.post('/api/classes', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const { className, lecturerId } = req.body;
+
+    if (!className || className.trim() === '') {
+        return res.status(400).json({ error: 'Class name is required' });
+    }
+
+    const query = 'INSERT INTO classes (class_name, faculty, lecturer_id) VALUES (?, ?, ?)';
+    db.execute(query, [className.trim(), req.user.faculty, lecturerId || null], (err, result) => {
+        if (err) {
+            console.error('Add class error:', err);
+            return res.status(500).json({ error: 'Failed to add class' });
+        }
+        res.status(201).json({
+            message: 'Class added successfully',
+            classId: result.insertId
+        });
+    });
+});
+
+// Update Class (Program Leader only)
+app.put('/api/classes/:id', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const classId = req.params.id;
+    const { className, lecturerId } = req.body;
+
+    if (!className || className.trim() === '') {
+        return res.status(400).json({ error: 'Class name is required' });
+    }
+
+    const query = 'UPDATE classes SET class_name = ?, lecturer_id = ? WHERE id = ? AND faculty = ?';
+    db.execute(query, [className.trim(), lecturerId || null, classId, req.user.faculty], (err, result) => {
+        if (err) {
+            console.error('Update class error:', err);
+            return res.status(500).json({ error: 'Failed to update class' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Class not found' });
+        }
+
+        res.json({ message: 'Class updated successfully' });
+    });
+});
+
+// Delete Class (Program Leader only)
+app.delete('/api/classes/:id', authenticateToken, authorizeRoles('program_leader'), (req, res) => {
+    const classId = req.params.id;
+
+    const query = 'DELETE FROM classes WHERE id = ? AND faculty = ?';
+    db.execute(query, [classId, req.user.faculty], (err, result) => {
+        if (err) {
+            console.error('Delete class error:', err);
+            return res.status(500).json({ error: 'Failed to delete class' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Class not found' });
+        }
+
+        res.json({ message: 'Class deleted successfully' });
+    });
+});
+
+// Assign Lecturer to Class (Program Leader and Principal Lecturer)
+app.put('/api/classes/:id/assign', authenticateToken, authorizeRoles('program_leader', 'principal_lecturer'), (req, res) => {
+    const classId = req.params.id;
+    const { lecturerId } = req.body;
+
+    const query = 'UPDATE classes SET lecturer_id = ? WHERE id = ? AND faculty = ?';
+    db.execute(query, [lecturerId, classId, req.user.faculty], (err, result) => {
+        if (err) {
+            console.error('Assign lecturer to class error:', err);
+            return res.status(500).json({ error: 'Failed to assign lecturer to class' });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Class not found' });
+        }
+
+        res.json({ message: 'Lecturer assigned to class successfully' });
     });
 });
 

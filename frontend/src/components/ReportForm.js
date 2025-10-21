@@ -1,12 +1,12 @@
 import axios from 'axios';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+  // import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import './ReportForm.css';
 
 const ReportForm = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
   const [formData, setFormData] = useState({
     facultyName: user.faculty || '',
     className: '',
@@ -55,7 +55,7 @@ const ReportForm = () => {
     }
 
     try {
-      const response = await axios.post('http://localhost:5000/api/reports', formData);
+      await axios.post('http://localhost:5000/api/reports', formData);
       setSuccess('Report submitted successfully!');
       // Reset form except totalRegisteredStudents
       setFormData({
@@ -77,8 +77,8 @@ const ReportForm = () => {
     }
   };
 
-  if (user.role !== 'lecturer' && user.role !== 'student') {
-    return <div className="access-denied">Access denied. Only lecturers and students can submit reports.</div>;
+  if (user.role !== 'lecturer' && user.role !== 'student' && user.role !== 'principal_lecturer' && user.role !== 'program_leader') {
+    return <div className="access-denied">Access denied. Only lecturers, students, principal lecturers, and program leaders can submit reports.</div>;
   }
 
   return (

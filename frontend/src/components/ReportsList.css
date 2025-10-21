@@ -36,26 +36,70 @@
   background-color: #0056b3;
 }
 
-.reports-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 20px;
+.table-responsive {
+  overflow-x: auto;
 }
 
-.report-card {
+.reports-table {
+  width: 100%;
+  border-collapse: collapse;
   background-color: white;
-  padding: 15px;
-  border-radius: 8px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.reports-table th,
+.reports-table td {
+  padding: 8px 12px;
   text-align: left;
+  border-bottom: 1px solid #ddd;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.report-card h3 {
-  margin-bottom: 10px;
-  color: #007bff;
+.reports-table th {
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #333;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  white-space: nowrap;
 }
 
-.report-card p {
-  margin: 5px 0;
-  font-size: 0.9rem;
+.reports-table tbody tr:hover {
+  background-color: #f5f5f5;
+}
+
+.reports-table td {
+  vertical-align: top;
+}
+
+/* Specific column widths */
+.reports-table th:nth-child(1), .reports-table td:nth-child(1) { width: 200px; } /* Course */
+.reports-table th:nth-child(2), .reports-table td:nth-child(2) { width: 150px; } /* Lecturer */
+.reports-table th:nth-child(3), .reports-table td:nth-child(3) { width: 100px; } /* Class */
+.reports-table th:nth-child(4), .reports-table td:nth-child(4) { width: 100px; } /* Date */
+.reports-table th:nth-child(5), .reports-table td:nth-child(5) { width: 150px; } /* Topic */
+.reports-table th:nth-child(6), .reports-table td:nth-child(6) { width: 120px; } /* Students Present */
+.reports-table th:nth-child(7), .reports-table td:nth-child(7) { width: 100px; } /* Venue */
+.reports-table th:nth-child(8), .reports-table td:nth-child(8) { width: 200px; } /* Learning Outcomes */
+.reports-table th:nth-child(9), .reports-table td:nth-child(9) { width: 150px; } /* Recommendations */
+.reports-table th:nth-child(10), .reports-table td:nth-child(10) { width: 150px; } /* PRL Feedback */
+.reports-table th:nth-child(11), .reports-table td:nth-child(11) { width: 100px; } /* Rating */
+.reports-table th:nth-child(12), .reports-table td:nth-child(12) { width: 200px; min-width: 200px; } /* Actions */
+
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.action-buttons .btn {
+  white-space: nowrap;
+  font-size: 0.8rem;
+  padding: 4px 8px;
 }

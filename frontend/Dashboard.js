@@ -5,7 +5,7 @@ import './Dashboard.css';
 
 const Dashboard = () => {
   const { user } = useAuth();
-  const [stats, setStats] = useState({ totalReports: 0, totalCourses: 0 });
+  const [stats, setStats] = useState({ totalReports: 0, totalCourses: 0, totalClasses: 0 });
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -64,7 +64,7 @@ const Dashboard = () => {
         return (
           <div className="role-content">
             <h3>Program Leader Dashboard</h3>
-            <p>Manage courses, assign lecturers, and oversee reports.</p>
+            <p>Managed courses, assigned lecturers, and oversee reports.</p>
             <div className="stats">
               <div className="stat-card">
                 <h4>Total Reports</h4>
@@ -73,6 +73,10 @@ const Dashboard = () => {
               <div className="stat-card">
                 <h4>Total Courses</h4>
                 <p>{stats.totalCourses}</p>
+              </div>
+              <div className="stat-card">
+                <h4>Total Classes</h4>
+                <p>{stats.totalClasses}</p>
               </div>
             </div>
           </div>

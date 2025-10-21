@@ -20,7 +20,12 @@ export const AuthProvider = ({ children }) => {
       // Assuming token contains user info
       try {
         const payload = JSON.parse(atob(token.split('.')[1]));
-        setUser(payload);
+        setUser({
+          id: payload.id,
+          username: payload.username,
+          role: payload.role,
+          faculty: payload.faculty
+        });
       } catch (error) {
         localStorage.removeItem('token');
       }
@@ -34,7 +39,12 @@ export const AuthProvider = ({ children }) => {
       const { token, user: userData } = response.data;
       localStorage.setItem('token', token);
       axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      setUser(userData);
+      setUser({
+        id: userData.id,
+        username: userData.username,
+        role: userData.role,
+        faculty: userData.faculty
+      });
       return { success: true };
     } catch (error) {
       return { success: false, error: error.response?.data?.error || 'Login failed' };

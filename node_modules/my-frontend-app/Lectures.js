@@ -8,8 +8,8 @@ const Lectures = () => {
   useEffect(() => {
     // Fetch lectures
     setLectures([
-      { id: 1, name: 'Introduction to IT', lecturer: 'John Doe', course: 'DIT' },
-      { id: 2, name: 'Business Systems', lecturer: 'Jane Smith', course: 'DBIT' }
+      { id: 1, name: 'Introduction to IT', lecturer: 'Koloi', course: 'DIT' },
+      { id: 2, name: 'Business Systems', lecturer: 'Thabo', course: 'DBIT' }
     ]);
   }, []);
 

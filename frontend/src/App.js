@@ -1,12 +1,13 @@
 import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom';
 import './App.css';
 import { useAuth } from './components/AuthContext';
-import Dashboard from './components/Dashboard';
+import LecturerDashboard from './components/LecturerDashboard';
 import LoginForm from './components/LoginForm';
 import Navbar from './components/Navbar';
+import PrincipalLecturerDashboard from './components/PrincipalLecturerDashboard';
+import ProgramLeaderDashboard from './components/ProgramLeader/ProgramLeaderDashboard';
 import RegisterForm from './components/RegisterForm';
-import ReportForm from './components/ReportForm';
-import ReportsList from './components/ReportsList';
+import StudentDashboard from './components/Student/StudentDashboard';
 
 function App() {
   const { user, loading } = useAuth();
@@ -23,9 +24,15 @@ function App() {
           <Routes>
             <Route path="/login" element={!user ? <LoginForm /> : <Navigate to="/dashboard" />} />
             <Route path="/register" element={!user ? <RegisterForm /> : <Navigate to="/dashboard" />} />
-            <Route path="/dashboard" element={user ? <Dashboard /> : <Navigate to="/login" />} />
-            <Route path="/report" element={user ? <ReportForm /> : <Navigate to="/login" />} />
-            <Route path="/reports" element={user ? <ReportsList /> : <Navigate to="/login" />} />
+            <Route path="/dashboard" element={
+              user ? (
+                user.role === 'program_leader' ? <ProgramLeaderDashboard /> :
+                user.role === 'student' ? <StudentDashboard /> :
+                user.role === 'lecturer' ? <LecturerDashboard /> :
+                user.role === 'principal_lecturer' ? <PrincipalLecturerDashboard /> :
+                <LecturerDashboard />
+              ) : <Navigate to="/login" />
+            } />
             <Route path="/" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
           </Routes>
         </main>

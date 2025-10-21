@@ -1,0 +1,43 @@
+.student-rating-form {
+  padding: 20px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.student-rating-form h3 {
+  margin-bottom: 20px;
+  color: #333;
+}
+
+.student-rating-form .form-label {
+  font-weight: bold;
+  margin-bottom: 5px;
+  display: block;
+}
+
+.student-rating-form .form-control {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 15px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.student-rating-form .btn-primary {
+  background-color: #007bff;
+  border-color: #007bff;
+  padding: 10px 20px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.student-rating-form .btn-primary:hover {
+  background-color: #0056b3;
+  border-color: #0056b3;
+}
+
+.student-rating-form p {
+  margin-top: 15px;
+  font-weight: bold;
+}

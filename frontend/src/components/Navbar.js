@@ -14,7 +14,7 @@ const Navbar = () => {
   return (
     <nav className="navbar">
       <div className="navbar-brand">
-        <Link to="/">LUCT Reporting System</Link>
+        <Link to="/">LUCT Reporting</Link>
       </div>
       <div className="navbar-links">
         {user ? (
@@ -22,8 +22,9 @@ const Navbar = () => {
             <Link to="/dashboard">Dashboard</Link>
             {(user.role === 'lecturer' || user.role === 'student') && <Link to="/report">Submit Report</Link>}
             <Link to="/reports">View Reports</Link>
-            <span>Welcome, {user.username} ({user.role})</span>
-            <button onClick={handleLogout} className="logout-btn">Logout</button>
+            <Link to="/monitoring">Monitoring</Link>
+            {(user.role === 'program_leader' || user.role === 'principal_lecturer') && <Link to="/courses">Courses</Link>}
+            {(user.role === 'program_leader' || user.role === 'principal_lecturer') && <Link to="/lectures">Lectures</Link>}
           </>
         ) : (
           <>
@@ -32,6 +33,12 @@ const Navbar = () => {
           </>
         )}
       </div>
+      {user && (
+        <div className="user-section">
+          <span>Welcome, {user.username} ({user.role})</span>
+          <button onClick={handleLogout} className="logout-btn">Logout</button>
+        </div>
+      )}
     </nav>
   );
 };

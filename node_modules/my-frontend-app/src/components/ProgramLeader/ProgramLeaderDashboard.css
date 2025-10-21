@@ -1,0 +1,28 @@
+/* ProgramLeaderDashboard.css */
+.pl-dashboard {
+  display: flex;
+  height: 100vh;
+}
+
+.pl-nav {
+  width: 200px;
+  background-color: #f4f4f4;
+  padding: 20px;
+  border-right: 1px solid #ddd;
+}
+
+.pl-nav a {
+  display: block;
+  margin-bottom: 10px;
+  text-decoration: none;
+  color: #333;
+}
+
+.pl-nav a:hover {
+  color: #007bff;
+}
+
+.pl-content {
+  flex: 1;
+  padding: 20px;
+}

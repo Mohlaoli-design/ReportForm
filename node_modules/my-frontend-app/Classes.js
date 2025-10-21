@@ -8,8 +8,8 @@ const Classes = () => {
   useEffect(() => {
     // Fetch classes based on role
     setClasses([
-      { id: 1, name: 'DIT Semester 1', lecturer: 'John Doe' },
-      { id: 2, name: 'DBIT Semester 2', lecturer: 'Jane Smith' }
+      { id: 1, name: 'DIT Semester 1', lecturer: 'Koloi' },
+      { id: 2, name: 'DBIT Semester 2', lecturer: 'Prof Bokang' }
     ]);
   }, []);
 

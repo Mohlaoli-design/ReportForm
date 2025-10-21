@@ -10,9 +10,9 @@ const Classes = () => {
   useEffect(() => {
     // Fetch classes based on role
     const mockClasses = [
-      { id: 1, name: 'DIT Semester 1', lecturer: 'John Doe' },
-      { id: 2, name: 'DBIT Semester 2', lecturer: 'Jane Smith' },
-      { id: 3, name: 'BBIT Semester 3', lecturer: 'Alice Johnson' }
+      { id: 1, name: 'DIT Semester 1', lecturer: 'Prof BOKANG' },
+      { id: 2, name: 'DBIT Semester 2', lecturer: 'KOLOI' },
+      { id: 3, name: 'BBIT Semester 3', lecturer: 'THUSO' }
     ];
     setClasses(mockClasses);
     setFilteredClasses(mockClasses);
